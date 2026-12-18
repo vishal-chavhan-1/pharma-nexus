@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Medicines · Pharma Nexus{% endblock %}
+{% block content %}
+<div class="row"><h1>Medicines</h1>{% if can('medicines.write') %}<a class="btn primary" href="{{ url_for('views.medicine_new') }}">Add medicine</a>{% endif %}</div>
+<form method="get" class="search"><input name="q" value="{{ search }}" placeholder="Search name, generic, brand, category or SKU"><button class="btn">Search</button></form>
+<table><tr><th>Name</th><th>Generic</th><th>Category</th><th>Class</th><th>Stock</th><th>Batches</th><th></th></tr>
+{% for m in medicines %}
+<tr class="{{ '' if m.is_active else 'inactive' }}">
+<td><a href="{{ url_for('views.medicine_detail', medicine_id=m.id) }}">{{ m.name }}</a>{% if not m.is_active %} (inactive){% endif %}</td>
+<td>{{ m.generic_name }}</td><td>{{ m.category }}</td><td>{{ m.prescription_class }}</td>
+<td>{{ m.stock }} {{ m.unit }}</td><td>{{ m.batch_count }}</td>
+<td>{% if can('medicines.write') %}<a href="{{ url_for('views.medicine_edit', medicine_id=m.id) }}">Edit</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">No medicines found.</td></tr>{% endfor %}
+</table>
+{% endblock %}

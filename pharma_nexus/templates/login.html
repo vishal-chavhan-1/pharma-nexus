@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Log in · Pharma Nexus{% endblock %}
+{% block content %}
+<section class="login-card">
+  <h1>Pharma Nexus</h1>
+  <p class="muted">Pharmacy inventory, FEFO billing and expiry control.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Email <input type="email" name="email" required autocomplete="username"></label>
+    <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="btn primary" type="submit">Log in</button>
+  </form>
+  <p class="muted small">Demo login: admin@pharmanexus.demo / Demo@12345</p>
+</section>
+{% endblock %}

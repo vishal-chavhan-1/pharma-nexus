@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Users · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>Users and roles</h1>
+<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Last login</th><th></th></tr>
+{% for u in users %}<tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.role }}</td><td>{{ 'yes' if u.is_active else 'no' }}</td><td>{{ u.last_login_at.strftime('%d %b %Y %H:%M') if u.last_login_at else 'never' }}</td>
+<td><form method="post" action="{{ url_for('views.user_toggle', user_id=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">{{ 'Deactivate' if u.is_active else 'Activate' }}</button></form></td></tr>{% endfor %}
+</table>
+<h2>Create user</h2>
+<form method="post" class="form-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Name * <input name="name" required></label>
+  <label>Email * <input name="email" type="email" required></label>
+  <label>Password (min 8) * <input name="password" type="password" required minlength="8"></label>
+  <label>Role <select name="role_id">{% for r in roles %}<option value="{{ r.id }}">{{ r.name }} — {{ r.description }}</option>{% endfor %}</select></label>
+  <div class="wide"><button class="btn primary" type="submit">Create user</button></div>
+</form>
+{% endblock %}

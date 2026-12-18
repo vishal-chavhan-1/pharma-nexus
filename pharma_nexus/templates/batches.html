@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Batches · Pharma Nexus{% endblock %}
+{% block content %}
+<div class="row"><h1>Stock batches</h1>{% if can('stock.receive') %}<a class="btn primary" href="{{ url_for('views.receive_stock') }}">Receive stock</a>{% endif %}</div>
+<p class="muted">Earliest expiry first. Batches expiring within {{ cutoff }} days are blocked from sale.</p>
+<form method="get" class="search"><select name="status"><option value="">All statuses</option><option value="valid" {% if status=='valid' %}selected{% endif %}>Valid</option><option value="rejected" {% if status=='rejected' %}selected{% endif %}>Rejected</option></select><button class="btn">Filter</button></form>
+<table><tr><th>Medicine</th><th>Batch</th><th>Supplier</th><th>Expiry</th><th>Days left</th><th>Available</th><th>Price</th><th>Status</th></tr>
+{% for b in batches %}<tr><td><a href="{{ url_for('views.medicine_detail', medicine_id=b.medicine_id) }}">{{ b.medicine_name }}</a></td><td>{{ b.batch_number }}</td><td>{{ b.supplier_name or '' }}</td><td>{{ b.expiry_date }}</td><td>{{ b.days_remaining }}</td><td>{{ b.available_quantity }} {{ b.unit }}</td><td>₹{{ b.selling_price }}</td><td><span class="badge {{ b.label|replace(' ', '-') }}">{{ b.label }}</span></td></tr>
+{% else %}<tr><td colspan="8" class="muted">No batches found.</td></tr>{% endfor %}
+</table>
+{% endblock %}

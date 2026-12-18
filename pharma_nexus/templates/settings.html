@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Settings · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<form method="post" class="form-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Expiry safety cutoff (days)
+    <input name="expiry_safety_cutoff_days" type="number" min="0" max="90" value="{{ cutoff }}">
+  </label>
+  <p class="muted wide">Batches expiring within this many days are blocked from sale and rejected at receiving. Default: 10.</p>
+  <div class="wide"><button class="btn primary" type="submit">Save settings</button></div>
+</form>
+{% endblock %}

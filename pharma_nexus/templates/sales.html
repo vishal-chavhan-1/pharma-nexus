@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Sales · Pharma Nexus{% endblock %}
+{% block content %}
+<div class="row"><h1>Sales</h1>{% if can('sales.create') %}<a class="btn primary" href="{{ url_for('views.sale_new') }}">New sale</a>{% endif %}</div>
+<table><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Lines</th><th>Total</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>By</th></tr>
+{% for s in sales %}<tr><td><a href="{{ url_for('views.sale_detail', invoice_id=s.id) }}">{{ s.invoice_number }}</a></td><td>{{ s.created_at.strftime('%d %b %Y') }}</td><td>{{ s.customer_name }}</td><td>{{ s.line_count }}</td><td>₹{{ s.grand_total }}</td><td>₹{{ s.amount_paid }}</td><td>₹{{ s.outstanding }}</td><td>{{ s.status }}</td><td>{{ s.created_by_name or '' }}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">No sales yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.invoice_number }} · Pharma Nexus{% endblock %}
+{% block content %}
+<div class="row"><h1>Invoice {{ invoice.invoice_number }}</h1><button class="btn" onclick="window.print()">Print</button></div>
+<p class="muted">{{ invoice.customer_name }}{% if invoice.customer_mobile %} · {{ invoice.customer_mobile }}{% endif %} · {{ invoice.created_at.strftime('%d %b %Y %H:%M') }} · {{ invoice.payment_mode }} · sold by {{ invoice.created_by_name or '—' }}</p>
+<table><tr><th>Medicine</th><th>Batch (FEFO)</th><th>Expiry</th><th>Qty</th><th>Unit price</th><th>GST</th><th>Line total</th>{% if can('sales.return') %}<th>Return</th>{% endif %}</tr>
+{% for item in items %}
+<tr><td>{{ item.medicine_name }}</td><td>{{ item.batch_number }}</td><td>{{ item.expiry_date }}</td><td>{{ item.quantity }}{% if item.returned_qty %} ({{ item.returned_qty }} returned){% endif %}</td><td>₹{{ item.unit_price }}</td><td>{{ item.gst_percent }}% (₹{{ item.gst_amount }})</td><td>₹{{ item.line_total }}</td>
+{% if can('sales.return') %}<td>
+  {% if item.returned_qty < item.quantity %}
+  <form method="post" action="{{ url_for('views.sale_return', invoice_id=invoice.id, item_id=item.id) }}" class="return-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input name="quantity" type="number" min="1" max="{{ item.quantity - item.returned_qty }}" value="1" aria-label="Return quantity">
+    <input name="reason" placeholder="Reason" required aria-label="Return reason">
+    <select name="inspection_status"><option value="restored">Restock</option><option value="quarantine">Quarantine</option></select>
+    <button class="btn small" type="submit">Return</button>
+  </form>
+  {% else %}<span class="muted">Fully returned</span>{% endif %}
+</td>{% endif %}</tr>
+{% endfor %}
+</table>
+<section class="totals">
+  <p>Subtotal: ₹{{ invoice.subtotal }}</p>
+  <p>Discount: − ₹{{ invoice.discount }}</p>
+  <p>GST: ₹{{ invoice.gst_total }}</p>
+  <p><strong>Grand total: ₹{{ invoice.grand_total }}</strong></p>
+  <p>Paid: ₹{{ invoice.amount_paid }} · Outstanding: ₹{{ invoice.outstanding }} · Status: {{ invoice.status }}</p>
+</section>
+{% endblock %}

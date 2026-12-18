@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>{{ code }}</h1>
+<p>{{ message }}</p>
+<p><a href="{{ url_for('views.home') }}">Go to Pharma Nexus home</a></p>
+{% endblock %}

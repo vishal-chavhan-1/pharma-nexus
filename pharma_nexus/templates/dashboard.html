@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<section class="cards">
+  <div class="card"><span>Medicines</span><strong>{{ stats.medicine_count }}</strong><small>{{ stats.low_stock|length }} below reorder level</small></div>
+  <div class="card"><span>Stock units</span><strong>{{ stats.stock_units }}</strong><small>value ₹{{ stats.stock_value }} at cost</small></div>
+  <div class="card"><span>Revenue (30 days)</span><strong>₹{{ stats.revenue_30d }}</strong><small>{{ stats.sold_units_30d }} units sold</small></div>
+  <div class="card danger"><span>Expiry risk</span><strong>{{ stats.expired_batches }} expired</strong><small>{{ stats.expiring_batches }} batches expire within 30 days</small></div>
+</section>
+<p class="muted">FEFO billing is on: earliest-expiry batches sell first, and batches expiring within {{ stats.cutoff_days }} days are blocked from sale.</p>
+<div class="grid">
+  <section class="panel">
+    <h2>Expiry alerts</h2>
+    {% if stats.alerts %}
+    <table><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Status</th></tr>
+    {% for a in stats.alerts %}<tr><td>{{ a.medicine_name }}</td><td>{{ a.batch_number }}</td><td>{{ a.expiry_date }} ({{ a.days_remaining }}d)</td><td>{{ a.available_quantity }}</td><td><span class="badge {{ a.label|replace(' ', '-') }}">{{ a.label }}</span></td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">No expiry alerts.</p>{% endif %}
+    <p><a href="{{ url_for('views.alerts') }}">See all alerts</a></p>
+  </section>
+  <section class="panel">
+    <h2>Low stock</h2>
+    {% if stats.low_stock %}
+    <table><tr><th>Medicine</th><th>Stock</th><th>Reorder at</th></tr>
+    {% for m in stats.low_stock %}<tr><td><a href="{{ url_for('views.medicine_detail', medicine_id=m.id) }}">{{ m.name }}</a></td><td>{{ m.stock }}</td><td>{{ m.reorder_level }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">Nothing below reorder level.</p>{% endif %}
+    <h2>Recent sales</h2>
+    {% if stats.recent_sales %}
+    <table><tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Status</th></tr>
+    {% for s in stats.recent_sales %}<tr><td><a href="{{ url_for('views.sale_detail', invoice_id=s.id) }}">{{ s.invoice_number }}</a></td><td>{{ s.customer_name }}</td><td>₹{{ s.grand_total }}</td><td>{{ s.status }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">No sales yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

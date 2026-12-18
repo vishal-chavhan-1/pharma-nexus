@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Alerts · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>Expiry alerts</h1>
+<p class="muted">Batches expiring within {{ cutoff }} days are blocked from sale; expired batches can never be sold.</p>
+{% if alerts %}
+<table><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Days left</th><th>Qty</th><th>Value at cost</th><th>Status</th></tr>
+{% for a in alerts %}<tr><td>{{ a.medicine_name }}</td><td>{{ a.batch_number }}</td><td>{{ a.expiry_date }}</td><td>{{ a.days_remaining }}</td><td>{{ a.available_quantity }}</td><td>₹{{ a.value_at_cost }}</td><td><span class="badge {{ a.label|replace(' ', '-') }}">{{ a.label }}</span></td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No batches expire within 30 days.</p>{% endif %}
+<h2>Low stock</h2>
+{% if low_stock %}
+<table><tr><th>Medicine</th><th>Stock</th><th>Reorder at</th></tr>
+{% for m in low_stock %}<tr><td>{{ m.name }}</td><td>{{ m.stock }}</td><td>{{ m.reorder_level }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">Nothing below reorder level.</p>{% endif %}
+{% endblock %}

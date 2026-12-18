@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Suppliers · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>Suppliers</h1>
+<table><tr><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Payment terms</th></tr>
+{% for s in suppliers %}<tr><td>{{ s.name }}</td><td>{{ s.contact_person }}</td><td>{{ s.phone }}</td><td>{{ s.email }}</td><td>{{ s.payment_terms_days }} days</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No suppliers yet.</td></tr>{% endfor %}
+</table>
+{% if can('suppliers.write') %}
+<h2>Add supplier</h2>
+<form method="post" class="form-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Name * <input name="name" required></label>
+  <label>Contact person <input name="contact_person"></label>
+  <label>Phone <input name="phone"></label>
+  <label>Email <input name="email" type="email"></label>
+  <label>Payment terms (days) <input name="payment_terms_days" type="number" min="0" value="30"></label>
+  <label>Address <input name="address"></label>
+  <div class="wide"><button class="btn primary" type="submit">Add supplier</button></div>
+</form>
+{% endif %}
+{% endblock %}

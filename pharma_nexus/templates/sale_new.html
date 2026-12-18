@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}New sale · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>New sale</h1>
+<p class="muted">Stock is allocated FEFO — earliest expiry first. Expired batches and batches expiring within {{ cutoff }} days are blocked automatically. Sellable quantities below already exclude blocked stock.</p>
+<form method="post" id="sale-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-grid">
+    <label>Customer name <input name="customer_name" value="{{ form.customer_name or '' }}" placeholder="Walk-in Customer"></label>
+    <label>Customer mobile <input name="customer_mobile" value="{{ form.customer_mobile or '' }}"></label>
+    <label>Payment mode <select name="payment_mode">{% for mode in ['cash','upi','card','bank_transfer'] %}<option value="{{ mode }}">{{ mode }}</option>{% endfor %}</select></label>
+    <label>Discount (₹) <input name="discount" type="number" step="0.01" min="0" value="0"></label>
+    <label>Amount paid (₹, blank = full) <input name="amount_paid" type="number" step="0.01" min="0"></label>
+  </div>
+  <h2>Items</h2>
+  <div id="sale-lines">
+    <div class="sale-line">
+      <select name="medicine_id" required>
+        <option value="">Select medicine</option>
+        {% for m in medicines %}<option value="{{ m.id }}">{{ m.name }} — {{ m.sellable }} sellable</option>{% endfor %}
+      </select>
+      <input name="quantity" type="number" min="1" value="1" required aria-label="Quantity">
+      <button type="button" class="btn small remove-line">Remove</button>
+    </div>
+  </div>
+  <p><button type="button" class="btn" id="add-line">Add another medicine</button></p>
+  <button class="btn primary" type="submit">Complete sale</button>
+</form>
+{% endblock %}

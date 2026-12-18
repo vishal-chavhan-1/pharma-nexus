@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ medicine.name }} · Pharma Nexus{% endblock %}
+{% block content %}
+<div class="row"><h1>{{ medicine.name }}</h1>
+{% if can('medicines.write') %}<span><a class="btn" href="{{ url_for('views.medicine_edit', medicine_id=medicine.id) }}">Edit</a>
+<form method="post" action="{{ url_for('views.medicine_toggle', medicine_id=medicine.id) }}" class="inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="btn">{{ 'Deactivate' if medicine.is_active else 'Activate' }}</button></form></span>{% endif %}</div>
+<p class="muted">{{ medicine.generic_name }} · {{ medicine.category }} · {{ medicine.manufacturer }} · {{ medicine.strength }} {{ medicine.dosage_form }} · {{ medicine.prescription_class }} · GST {{ medicine.gst_percent }}% · reorder at {{ medicine.reorder_level }}</p>
+{% if medicine.description %}<p>{{ medicine.description }}</p>{% endif %}
+<h2>Batches</h2>
+<table><tr><th>Batch</th><th>Expiry</th><th>Days left</th><th>Available</th><th>Quarantine</th><th>Cost</th><th>Price</th><th>Status</th></tr>
+{% for b in batches %}<tr><td>{{ b.batch_number }}</td><td>{{ b.expiry_date }}</td><td>{{ b.days_remaining }}</td><td>{{ b.available_quantity }}</td><td>{{ b.quarantined_quantity }}</td><td>₹{{ b.purchase_price }}</td><td>₹{{ b.selling_price }}</td><td><span class="badge {{ b.label|replace(' ', '-') }}">{{ b.label }}</span>{% if b.rejection_reason %}<br><small>{{ b.rejection_reason }}</small>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No batches yet. Receive stock to add one.</td></tr>{% endfor %}
+</table>
+<h2>Recent stock movements</h2>
+<table><tr><th>When</th><th>Type</th><th>Qty</th><th>Reference</th><th>Reason</th></tr>
+{% for mv in movements %}<tr><td>{{ mv.created_at.strftime('%d %b %Y %H:%M') }}</td><td>{{ mv.movement_type }}</td><td>{{ mv.quantity }}</td><td>{{ mv.reference }}</td><td>{{ mv.reason }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No movements yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}
