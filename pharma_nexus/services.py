@@ -357,9 +357,11 @@ def expiry_alerts(today=None):
 
 
 def low_stock():
-    return query_all(
+    rows = query_all(
         """SELECT m.*, COALESCE(sum(b.available_quantity) FILTER
-                  (WHERE b.status = 'valid'), 0) AS stock
+                  (WHERE b.status = 'valid'), 0) AS stock,
+                  COALESCE(sum(b.available_quantity * b.purchase_price) FILTER
+                  (WHERE b.status = 'valid'), 0) AS stock_value
            FROM medicines m LEFT JOIN batches b ON b.medicine_id = m.id
            WHERE m.is_active
            GROUP BY m.id
@@ -367,6 +369,9 @@ def low_stock():
                   (WHERE b.status = 'valid'), 0) < m.reorder_level
            ORDER BY stock ASC, m.name ASC"""
     )
+    for row in rows:
+        row["stock_value"] = money(row["stock_value"])
+    return rows
 
 
 def dashboard_stats():
@@ -400,3 +405,214 @@ def dashboard_stats():
         "SELECT * FROM sales_invoices ORDER BY created_at DESC, id DESC LIMIT 6"
     )
     return stats
+
+
+# ---------------------------------------------------------------------------
+# Notifications (expiry + low stock, one severity-ranked list)
+# ---------------------------------------------------------------------------
+
+SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2}
+
+
+def notifications():
+    """Expiry and low-stock warnings as one list, most severe first.
+
+    Each item: type (expired / blocked / near_expiry / low_stock), severity
+    (critical / high / medium), medicine link data, days left where it
+    applies, quantity and the stock value at cost that is at risk.
+    """
+    items = []
+    for alert in expiry_alerts():
+        label = alert["label"]  # expired / blocked / near expiry
+        kind = label.replace(" ", "_")
+        severity = {"expired": "critical", "blocked": "high"}.get(kind, "medium")
+        if label == "expired":
+            message = (f"Batch {alert['batch_number']} expired "
+                       f"{abs(alert['days_remaining'])} day(s) ago and cannot be sold.")
+        elif label == "blocked":
+            message = (f"Batch {alert['batch_number']} expires in "
+                       f"{alert['days_remaining']} day(s), inside the safety "
+                       "cutoff, so it is blocked from sale.")
+        else:
+            message = (f"Batch {alert['batch_number']} expires in "
+                       f"{alert['days_remaining']} day(s). Sell it first (FEFO).")
+        items.append({
+            "type": kind,
+            "severity": severity,
+            "medicine_id": alert["medicine_id"],
+            "medicine_name": alert["medicine_name"],
+            "batch_number": alert["batch_number"],
+            "expiry_date": alert["expiry_date"],
+            "days_remaining": alert["days_remaining"],
+            "quantity": alert["available_quantity"],
+            "unit": alert["unit"],
+            "value_at_risk": alert["value_at_cost"],
+            "message": message,
+        })
+    for medicine in low_stock():
+        out = medicine["stock"] == 0
+        items.append({
+            "type": "low_stock",
+            "severity": "critical" if out else "medium",
+            "medicine_id": medicine["id"],
+            "medicine_name": medicine["name"],
+            "batch_number": "",
+            "expiry_date": None,
+            "days_remaining": None,
+            "quantity": medicine["stock"],
+            "unit": medicine["unit"],
+            "value_at_risk": medicine["stock_value"],
+            "message": (
+                "Out of stock. Reorder now." if out else
+                f"Only {medicine['stock']} {medicine['unit']}(s) left, below "
+                f"the reorder level of {medicine['reorder_level']}."
+            ),
+        })
+    items.sort(key=lambda item: (
+        SEVERITY_ORDER[item["severity"]],
+        item["days_remaining"] if item["days_remaining"] is not None else 9999,
+        item["medicine_name"],
+    ))
+    return items
+
+
+# ---------------------------------------------------------------------------
+# Purchases (supplier deliveries received into stock)
+# ---------------------------------------------------------------------------
+
+def purchases_list(limit=100):
+    """Purchase records with supplier and the batches received against them."""
+    rows = query_all(
+        """SELECT p.*, s.name AS supplier_name, u.name AS created_by_name,
+                  count(b.id) AS batch_count,
+                  COALESCE(sum(b.purchase_quantity), 0) AS units_received,
+                  COALESCE(sum(b.purchase_quantity * b.purchase_price), 0)
+                    AS total_cost,
+                  COALESCE(string_agg(DISTINCT m.name, ', '), '')
+                    AS medicine_names
+           FROM purchases p
+           LEFT JOIN suppliers s ON s.id = p.supplier_id
+           LEFT JOIN users u ON u.id = p.created_by
+           LEFT JOIN batches b ON b.purchase_id = p.id
+           LEFT JOIN medicines m ON m.id = b.medicine_id
+           GROUP BY p.id, s.name, u.name
+           ORDER BY p.received_date DESC, p.id DESC
+           LIMIT %s""",
+        (limit,),
+    )
+    for row in rows:
+        row["total_cost"] = money(row["total_cost"])
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Analytics (sales, stock and expiry figures for the analytics page/API)
+# ---------------------------------------------------------------------------
+
+def _with_bar_pct(rows, value_key):
+    """Add bar_pct (0-100, relative to the largest row) for CSS bars."""
+    largest = max((float(row[value_key]) for row in rows), default=0)
+    for row in rows:
+        row["bar_pct"] = round(100 * float(row[value_key]) / largest, 1) \
+            if largest > 0 else 0
+    return rows
+
+
+def analytics():
+    """KPIs plus breakdowns, all from live SQL aggregates."""
+    stats = dashboard_stats()
+    cutoff = stats["cutoff_days"]
+
+    top_medicines = query_all(
+        """SELECT m.id AS medicine_id, m.name AS medicine_name, m.unit,
+                  sum(si.quantity) AS units_sold,
+                  sum(si.line_total) AS revenue
+           FROM sales_items si
+           JOIN sales_invoices inv ON inv.id = si.invoice_id
+           JOIN medicines m ON m.id = si.medicine_id
+           WHERE inv.created_at >= now() - interval '30 days'
+           GROUP BY m.id, m.name, m.unit
+           ORDER BY units_sold DESC, revenue DESC
+           LIMIT 8"""
+    )
+    for row in top_medicines:
+        row["revenue"] = money(row["revenue"])
+    _with_bar_pct(top_medicines, "units_sold")
+
+    categories = query_all(
+        """SELECT COALESCE(NULLIF(m.category, ''), 'Uncategorised') AS category,
+                  count(DISTINCT m.id) AS medicine_count,
+                  COALESCE(sum(b.available_quantity) FILTER
+                           (WHERE b.status = 'valid'), 0) AS stock_units,
+                  COALESCE(sum(b.available_quantity * b.purchase_price) FILTER
+                           (WHERE b.status = 'valid'), 0) AS stock_value
+           FROM medicines m LEFT JOIN batches b ON b.medicine_id = m.id
+           WHERE m.is_active
+           GROUP BY category
+           ORDER BY stock_value DESC, category ASC"""
+    )
+    for row in categories:
+        row["stock_value"] = money(row["stock_value"])
+    _with_bar_pct(categories, "stock_value")
+
+    expiry_risk = query_all(
+        """SELECT
+             CASE
+               WHEN expiry_date < CURRENT_DATE THEN 'expired'
+               WHEN expiry_date <= CURRENT_DATE + %s::int THEN 'blocked'
+               WHEN expiry_date <= CURRENT_DATE + 30 THEN 'near_expiry'
+               ELSE 'healthy'
+             END AS bucket,
+             count(*) AS batch_count,
+             COALESCE(sum(available_quantity), 0) AS units,
+             COALESCE(sum(available_quantity * purchase_price), 0) AS value
+           FROM batches
+           WHERE status = 'valid' AND available_quantity > 0
+           GROUP BY bucket""",
+        (cutoff,),
+    )
+    buckets = {row["bucket"]: row for row in expiry_risk}
+    expiry_risk = []
+    for bucket, label in (("expired", "Expired"),
+                          ("blocked", f"Blocked (expires within {cutoff} days)"),
+                          ("near_expiry", "Near expiry (within 30 days)"),
+                          ("healthy", "Healthy (more than 30 days left)")):
+        row = buckets.get(bucket, {"batch_count": 0, "units": 0, "value": 0})
+        expiry_risk.append({
+            "bucket": bucket, "label": label,
+            "batch_count": row["batch_count"], "units": int(row["units"]),
+            "value": money(row["value"]),
+        })
+    _with_bar_pct(expiry_risk, "value")
+
+    daily_revenue = query_all(
+        """SELECT created_at::date AS day, count(*) AS invoices,
+                  COALESCE(sum(grand_total), 0) AS revenue
+           FROM sales_invoices
+           WHERE created_at >= CURRENT_DATE - interval '13 days'
+           GROUP BY day ORDER BY day ASC"""
+    )
+    for row in daily_revenue:
+        row["revenue"] = money(row["revenue"])
+    _with_bar_pct(daily_revenue, "revenue")
+
+    payment_modes = query_all(
+        """SELECT payment_mode, count(*) AS invoices,
+                  COALESCE(sum(grand_total), 0) AS revenue
+           FROM sales_invoices
+           WHERE created_at >= now() - interval '30 days'
+           GROUP BY payment_mode ORDER BY revenue DESC"""
+    )
+    for row in payment_modes:
+        row["revenue"] = money(row["revenue"])
+
+    return {
+        "stats": stats,
+        "top_medicines": top_medicines,
+        "categories": categories,
+        "expiry_risk": expiry_risk,
+        "daily_revenue": daily_revenue,
+        "payment_modes": payment_modes,
+        "low_stock": stats["low_stock"],
+        "recent_sales": stats["recent_sales"],
+    }

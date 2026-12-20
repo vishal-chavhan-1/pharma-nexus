@@ -38,11 +38,20 @@ sells expired or near-expiry medicine.
   quantity.
 - **Expiry alerts** — expired, blocked, near-expiry and low-stock warnings
   with the value at risk.
+- **Notifications** — every expiry and low-stock warning in one
+  severity-ranked list (critical / high / medium), filterable by type, with
+  days left, quantity and stock value at risk, linking to each medicine.
+- **Analytics** — 30-day revenue and units sold, stock value, top medicines
+  by sales, stock by category, expiry risk by value, daily revenue and
+  payment-mode breakdown, low stock and recent sales.
+- **Purchases** — every supplier delivery received into stock, with purchase
+  number, invoice reference, medicines, batches, units, purchase value and
+  received/rejected status.
 - **Suppliers** — supplier list with contact details and payment terms.
 - **Stock movement ledger and audit log** — every receive, sale and return is
   recorded.
 - **REST API** — JSON endpoints for health, dashboard, medicines, batches,
-  alerts and sales (see below).
+  alerts, notifications, analytics, purchases and sales (see below).
 
 ## Tech stack
 
@@ -89,10 +98,12 @@ All demo accounts use the password `Demo@12345`:
 | sales@pharmanexus.demo | sales |
 | inventory@pharmanexus.demo | inventory |
 
-Demo data includes 8 medicines and batches in every state — healthy,
+Demo data includes 8 medicines, batches in every state — healthy,
 near-expiry, blocked inside the cutoff, expired, low stock, and one batch
-rejected at intake — so the dashboard and alerts show something real
-immediately. **Change or delete the demo accounts before real use.**
+rejected at intake — plus the matching purchase records and a few demo
+sales, so the dashboard, alerts, notifications, analytics and purchases
+pages show something real immediately. **Change or delete the demo
+accounts before real use.**
 
 ## How the expiry rules work
 
@@ -117,6 +128,9 @@ Log in through the web page first (the API uses the same session), then:
 | GET | `/api/medicines/<id>` | Medicine with its batches and expiry labels |
 | GET | `/api/batches` | All batches, earliest expiry first |
 | GET | `/api/alerts` | Expiry alerts and low-stock list |
+| GET | `/api/notifications?type=expired` | Severity-ranked expiry/low-stock notifications (optional type filter) |
+| GET | `/api/analytics` | KPIs, top medicines, category and expiry-risk breakdowns |
+| GET | `/api/purchases` | Supplier deliveries with batches, units and purchase value |
 | GET | `/api/sales` | Recent invoices |
 | POST | `/api/sales` | Create a FEFO sale |
 | GET | `/api/sales/<id>` | Invoice with batch-level line detail |
@@ -164,7 +178,8 @@ TEST_DATABASE_URL=postgresql://pharma:pharma_password@localhost:5432/pharma_nexu
 The suite covers login and role restrictions, medicine creation and search,
 stock receiving, expired/near-expiry intake rejection, FEFO allocation
 order, blocked-stock sales, GST/discount totals, partial payments, returns,
-and the dashboard/alerts API.
+the dashboard/alerts API, and the notifications, analytics and purchases
+pages and API (including login redirects and read-only role access).
 
 ## Licence
 

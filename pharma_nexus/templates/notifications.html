@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Notifications · Pharma Nexus{% endblock %}
+{% block content %}
+<h1>Notifications</h1>
+<p class="muted">{{ total }} active warning(s), most severe first. Expiry stock at risk: <strong>₹{{ value_at_risk }}</strong> at purchase cost. Batches expiring within {{ cutoff }} days are blocked from sale.</p>
+<p class="filters">
+  <a href="{{ url_for('views.notifications') }}" class="{% if not selected %}active{% endif %}">All ({{ total }})</a>
+  <a href="{{ url_for('views.notifications', type='expired') }}" class="{% if selected == 'expired' %}active{% endif %}">Expired ({{ counts.expired }})</a>
+  <a href="{{ url_for('views.notifications', type='blocked') }}" class="{% if selected == 'blocked' %}active{% endif %}">Blocked ({{ counts.blocked }})</a>
+  <a href="{{ url_for('views.notifications', type='near_expiry') }}" class="{% if selected == 'near_expiry' %}active{% endif %}">Near expiry ({{ counts.near_expiry }})</a>
+  <a href="{{ url_for('views.notifications', type='low_stock') }}" class="{% if selected == 'low_stock' %}active{% endif %}">Low stock ({{ counts.low_stock }})</a>
+</p>
+{% if notifications %}
+<table><tr><th>Severity</th><th>Type</th><th>Medicine</th><th>Detail</th><th>Days left</th><th>Qty</th><th>Value at risk</th></tr>
+{% for n in notifications %}<tr>
+  <td><span class="badge {{ n.severity }}">{{ n.severity }}</span></td>
+  <td><span class="badge {{ n.type|replace('_', '-') }}">{{ n.type|replace('_', ' ') }}</span></td>
+  <td><a href="{{ url_for('views.medicine_detail', medicine_id=n.medicine_id) }}">{{ n.medicine_name }}</a>{% if n.batch_number %}<br><span class="muted small">Batch {{ n.batch_number }}{% if n.expiry_date %} · expires {{ n.expiry_date }}{% endif %}</span>{% endif %}</td>
+  <td>{{ n.message }}</td>
+  <td>{% if n.days_remaining is not none %}{{ n.days_remaining }}{% else %}—{% endif %}</td>
+  <td>{{ n.quantity }} {{ n.unit }}</td>
+  <td>₹{{ n.value_at_risk }}</td>
+</tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No notifications{% if selected %} of this type{% endif %}. Stock levels and expiry dates look healthy.</p>{% endif %}
+<p class="muted small">See also the <a href="{{ url_for('views.alerts') }}">expiry alerts</a> page for the batch-level list.</p>
+{% endblock %}

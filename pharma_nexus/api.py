@@ -193,3 +193,45 @@ def sale_detail(invoice_id):
         (invoice_id,),
     )
     return jsonify(invoice=clean(invoice), items=[clean(i) for i in items])
+
+
+@bp.route("/notifications")
+@login_required
+def notifications():
+    items = services.notifications()
+    selected = request.args.get("type", "")
+    if selected:
+        items = [item for item in items if item["type"] == selected]
+    return jsonify(notifications=[clean(item) for item in items])
+
+
+@bp.route("/purchases")
+@login_required
+def purchases():
+    return jsonify(purchases=[clean(row) for row in services.purchases_list()])
+
+
+@bp.route("/analytics")
+@login_required
+def analytics():
+    data = services.analytics()
+    stats = data["stats"]
+    return jsonify(
+        kpis={
+            "medicine_count": stats["medicine_count"],
+            "stock_units": int(stats["stock_units"]),
+            "stock_value": str(stats["stock_value"]),
+            "revenue_30d": str(stats["revenue_30d"]),
+            "sold_units_30d": int(stats["sold_units_30d"]),
+            "expired_batches": stats["expired_batches"],
+            "expiring_batches": stats["expiring_batches"],
+            "expiry_cutoff_days": stats["cutoff_days"],
+        },
+        top_medicines=[clean(row) for row in data["top_medicines"]],
+        categories=[clean(row) for row in data["categories"]],
+        expiry_risk=[clean(row) for row in data["expiry_risk"]],
+        daily_revenue=[clean(row) for row in data["daily_revenue"]],
+        payment_modes=[clean(row) for row in data["payment_modes"]],
+        low_stock=[clean(row) for row in data["low_stock"]],
+        recent_sales=[clean(row) for row in data["recent_sales"]],
+    )

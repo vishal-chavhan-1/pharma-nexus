@@ -126,22 +126,49 @@ def seed():
             ).fetchone()
             medicine_ids.append(row["id"])
 
+        def make_purchase(index, supplier_id, status):
+            """One purchase record per demo delivery, like receive_stock."""
+            count = conn.execute(
+                "SELECT count(*) AS c FROM purchases").fetchone()["c"]
+            return conn.execute(
+                """INSERT INTO purchases
+                   (purchase_number, supplier_id, received_date,
+                    invoice_reference, status, created_by)
+                   VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                (f"PUR-{today.year}-{count + 1:05d}", supplier_id,
+                 today - timedelta(days=7), f"DEMO-INV-{index + 1:03d}",
+                 "rejected" if status == "rejected" else "received",
+                 user_ids["inventory"]),
+            ).fetchone()["id"]
+
         for index, (med, batch_no, expiry_days, qty, cost, price, status) in enumerate(BATCHES):
+            supplier_id = supplier_ids[index % len(supplier_ids)]
             existing = conn.execute(
-                "SELECT id FROM batches WHERE medicine_id = %s AND batch_number = %s",
+                """SELECT id, purchase_id FROM batches
+                   WHERE medicine_id = %s AND batch_number = %s""",
                 (medicine_ids[med], batch_no),
             ).fetchone()
             if existing:
+                # Backfill purchases for demo batches seeded before the
+                # purchases page existed, so the list is never empty.
+                if not existing["purchase_id"]:
+                    conn.execute(
+                        "UPDATE batches SET purchase_id = %s WHERE id = %s",
+                        (make_purchase(index, supplier_id, status),
+                         existing["id"]),
+                    )
                 continue
             expiry = today + timedelta(days=expiry_days)
             row = conn.execute(
                 """INSERT INTO batches
-                   (medicine_id, supplier_id, batch_number, manufacturing_date,
-                    expiry_date, received_date, purchase_quantity,
-                    available_quantity, purchase_price, selling_price, status,
-                    rejection_reason)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                (medicine_ids[med], supplier_ids[index % len(supplier_ids)],
+                   (medicine_id, purchase_id, supplier_id, batch_number,
+                    manufacturing_date, expiry_date, received_date,
+                    purchase_quantity, available_quantity, purchase_price,
+                    selling_price, status, rejection_reason)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                   RETURNING id""",
+                (medicine_ids[med],
+                 make_purchase(index, supplier_id, status), supplier_id,
                  batch_no, expiry - timedelta(days=365), expiry,
                  today - timedelta(days=7), qty,
                  0 if status == "rejected" else qty, cost, price, status,
@@ -155,4 +182,26 @@ def seed():
                        VALUES (%s,%s,'purchase_received',%s,'demo-seed',%s)""",
                     (medicine_ids[med], row["id"], qty, user_ids["admin"]),
                 )
+
+    # A few demo sales (only on a fresh database) so the dashboard and
+    # analytics show real revenue. Runs after the seed transaction commits
+    # because create_sale opens its own connection and allocates FEFO.
+    from . import services
+    from .db import query_one
+    if not query_one("SELECT id FROM sales_invoices LIMIT 1"):
+        demo_sales = [
+            ("Demo Customer", "upi",
+             [(medicine_ids[0], 20), (medicine_ids[3], 10)]),
+            ("Demo Customer", "cash", [(medicine_ids[1], 5)]),
+            ("Demo Customer", "card",
+             [(medicine_ids[2], 15), (medicine_ids[4], 8)]),
+        ]
+        for customer, payment_mode, lines in demo_sales:
+            services.create_sale(
+                user_id=user_ids["sales"], customer_name=customer,
+                customer_mobile="", payment_mode=payment_mode, discount=0,
+                amount_paid=None,
+                lines=[{"medicine_id": med_id, "quantity": qty}
+                       for med_id, qty in lines],
+            )
     return "Demo data ready. Log in as admin@pharmanexus.demo (see README)."

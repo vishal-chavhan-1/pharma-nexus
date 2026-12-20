@@ -101,6 +101,54 @@ def alerts():
     )
 
 
+NOTIFICATION_TYPES = ("expired", "blocked", "near_expiry", "low_stock")
+
+
+@bp.route("/notifications")
+@login_required
+def notifications():
+    items = services.notifications()
+    counts = {kind: sum(1 for item in items if item["type"] == kind)
+              for kind in NOTIFICATION_TYPES}
+    selected = request.args.get("type", "")
+    if selected not in NOTIFICATION_TYPES:
+        selected = ""
+    shown = [item for item in items
+             if not selected or item["type"] == selected]
+    value_at_risk = sum(
+        (item["value_at_risk"] for item in items if item["type"] != "low_stock"),
+        Decimal("0"),
+    )
+    return render_template(
+        "notifications.html",
+        notifications=shown,
+        counts=counts,
+        total=len(items),
+        selected=selected,
+        value_at_risk=value_at_risk,
+        cutoff=expiry_cutoff_days(),
+    )
+
+
+@bp.route("/analytics")
+@login_required
+def analytics():
+    return render_template("analytics.html", data=services.analytics())
+
+
+@bp.route("/purchases")
+@login_required
+def purchases():
+    rows = services.purchases_list()
+    return render_template(
+        "purchases.html",
+        purchases=rows,
+        total_cost=sum((row["total_cost"] for row in rows), Decimal("0")),
+        received_count=sum(1 for row in rows if row["status"] == "received"),
+        rejected_count=sum(1 for row in rows if row["status"] == "rejected"),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Medicines
 # ---------------------------------------------------------------------------

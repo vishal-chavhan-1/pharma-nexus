@@ -15,10 +15,13 @@
     <a href="{{ url_for('views.medicines') }}">Medicines</a>
     <a href="{{ url_for('views.batches') }}">Batches</a>
     {% if can('stock.receive') %}<a href="{{ url_for('views.receive_stock') }}">Receive stock</a>{% endif %}
+    <a href="{{ url_for('views.purchases') }}">Purchases</a>
     <a href="{{ url_for('views.sales') }}">Sales</a>
     {% if can('sales.create') %}<a href="{{ url_for('views.sale_new') }}">New sale</a>{% endif %}
     <a href="{{ url_for('views.suppliers') }}">Suppliers</a>
     <a href="{{ url_for('views.alerts') }}">Alerts</a>
+    <a href="{{ url_for('views.notifications') }}">Notifications</a>
+    <a href="{{ url_for('views.analytics') }}">Analytics</a>
     {% if can('users.manage') %}<a href="{{ url_for('views.users') }}">Users</a>{% endif %}
     {% if can('settings.manage') %}<a href="{{ url_for('views.settings') }}">Settings</a>{% endif %}
   </nav>

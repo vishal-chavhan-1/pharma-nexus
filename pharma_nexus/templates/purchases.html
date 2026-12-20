@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Purchases · Pharma Nexus{% endblock %}
+{% block content %}
+<div class="row"><h1>Purchases</h1>{% if can('stock.receive') %}<a class="btn primary" href="{{ url_for('views.receive_stock') }}">Receive stock</a>{% endif %}</div>
+<p class="muted">Supplier deliveries received into stock, newest first. {{ received_count }} received, {{ rejected_count }} rejected at intake, ₹{{ total_cost }} total purchase value shown.</p>
+<table><tr><th>Purchase</th><th>Received</th><th>Supplier</th><th>Invoice ref</th><th>Medicines</th><th>Batches</th><th>Units</th><th>Purchase value</th><th>Status</th><th>By</th></tr>
+{% for p in purchases %}<tr>
+  <td>{{ p.purchase_number }}</td>
+  <td>{{ p.received_date }}</td>
+  <td>{{ p.supplier_name or '—' }}</td>
+  <td>{{ p.invoice_reference or '—' }}</td>
+  <td>{{ p.medicine_names or '—' }}</td>
+  <td>{{ p.batch_count }}</td>
+  <td>{{ p.units_received }}</td>
+  <td>₹{{ p.total_cost }}</td>
+  <td><span class="badge {{ 'ok' if p.status == 'received' else 'rejected' }}">{{ p.status }}</span></td>
+  <td>{{ p.created_by_name or '' }}</td>
+</tr>
+{% else %}<tr><td colspan="10" class="muted">No purchases yet.{% if can('stock.receive') %} <a href="{{ url_for('views.receive_stock') }}">Receive your first delivery</a>.{% endif %}</td></tr>{% endfor %}
+</table>
+<p class="muted small">Every batch received through <a href="{{ url_for('views.batches') }}">stock batches</a> is recorded here against its supplier delivery. Rejected deliveries (expired or inside the expiry safety cutoff) never enter sellable stock.</p>
+{% endblock %}

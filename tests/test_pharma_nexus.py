@@ -253,3 +253,63 @@ def test_seeded_demo_data_present(admin_client):
     assert "Paracetamol 500mg" in names
     batches = admin_client.get("/api/batches").get_json()["batches"]
     assert any(b["status"] == "rejected" for b in batches)
+
+
+# --- Notifications, analytics, purchases ------------------------------------
+
+def test_new_pages_require_login(client):
+    for path in ("/notifications", "/analytics", "/purchases"):
+        assert client.get(path).status_code == 302, path
+    for path in ("/api/notifications", "/api/analytics", "/api/purchases"):
+        assert client.get(path).status_code == 401, path
+
+
+def test_notifications_page_and_filter(admin_client):
+    page = admin_client.get("/notifications")
+    assert page.status_code == 200
+    assert b"Notifications" in page.data
+    assert b"Value at risk" in page.data
+    # Seeded data has an expired batch and a low-stock medicine.
+    expired = admin_client.get("/notifications?type=expired")
+    assert expired.status_code == 200
+    assert b"expired" in expired.data
+    low = admin_client.get("/notifications?type=low_stock")
+    assert low.status_code == 200
+    assert b"Azithromycin 250mg" in low.data
+    data = admin_client.get("/api/notifications").get_json()["notifications"]
+    assert data
+    assert {n["severity"] for n in data} <= {"critical", "high", "medium"}
+    assert any(n["type"] == "expired" for n in data)
+
+
+def test_analytics_page_and_api(admin_client):
+    page = admin_client.get("/analytics")
+    assert page.status_code == 200
+    assert b"Analytics" in page.data
+    assert b"Top medicines" in page.data
+    assert b"Stock by category" in page.data
+    data = admin_client.get("/api/analytics").get_json()
+    assert data["kpis"]["medicine_count"] >= 8
+    assert data["categories"]
+    assert {row["bucket"] for row in data["expiry_risk"]} == {
+        "expired", "blocked", "near_expiry", "healthy"}
+
+
+def test_purchases_page_and_api(admin_client):
+    page = admin_client.get("/purchases")
+    assert page.status_code == 200
+    assert b"Purchases" in page.data
+    assert b"PUR-" in page.data  # seeded demo deliveries
+    rows = admin_client.get("/api/purchases").get_json()["purchases"]
+    assert rows
+    assert all(row["purchase_number"].startswith("PUR-") for row in rows)
+    assert any(row["supplier_name"] for row in rows)
+    assert any(row["status"] == "rejected" for row in rows)
+
+
+def test_sales_role_can_view_new_pages_read_only(client):
+    assert login(client, "sales@pharmanexus.demo").status_code == 302
+    for path in ("/notifications", "/analytics", "/purchases"):
+        assert client.get(path).status_code == 200, path
+    # Read-only still holds: sales staff cannot receive stock.
+    assert client.get("/stock/receive").status_code == 403

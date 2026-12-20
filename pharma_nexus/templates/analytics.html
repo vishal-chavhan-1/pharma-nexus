@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Analytics · Pharma Nexus{% endblock %}
+{% block content %}
+{% set stats = data.stats %}
+<h1>Analytics</h1>
+<section class="cards">
+  <div class="card"><span>Revenue (30 days)</span><strong>₹{{ stats.revenue_30d }}</strong><small>{{ stats.sold_units_30d }} units sold</small></div>
+  <div class="card"><span>Stock value</span><strong>₹{{ stats.stock_value }}</strong><small>{{ stats.stock_units }} units at purchase cost</small></div>
+  <div class="card"><span>Medicines</span><strong>{{ stats.medicine_count }}</strong><small>{{ data.low_stock|length }} below reorder level</small></div>
+  <div class="card danger"><span>Expiry risk</span><strong>{{ stats.expired_batches }} expired</strong><small>{{ stats.expiring_batches }} batches expire within 30 days</small></div>
+</section>
+
+<div class="grid">
+  <section class="panel">
+    <h2>Top medicines (30 days)</h2>
+    {% if data.top_medicines %}
+    <table><tr><th>Medicine</th><th>Units sold</th><th>Revenue</th><th></th></tr>
+    {% for m in data.top_medicines %}<tr>
+      <td><a href="{{ url_for('views.medicine_detail', medicine_id=m.medicine_id) }}">{{ m.medicine_name }}</a></td>
+      <td>{{ m.units_sold }} {{ m.unit }}</td><td>₹{{ m.revenue }}</td>
+      <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width: {{ m.bar_pct }}%"></div></div></td>
+    </tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">No sales in the last 30 days yet.</p>{% endif %}
+
+    <h2>Revenue by day (14 days)</h2>
+    {% if data.daily_revenue %}
+    <table><tr><th>Day</th><th>Invoices</th><th>Revenue</th><th></th></tr>
+    {% for d in data.daily_revenue %}<tr>
+      <td>{{ d.day.strftime('%d %b %Y') }}</td><td>{{ d.invoices }}</td><td>₹{{ d.revenue }}</td>
+      <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width: {{ d.bar_pct }}%"></div></div></td>
+    </tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">No sales in the last 14 days yet.</p>{% endif %}
+
+    <h2>Payment modes (30 days)</h2>
+    {% if data.payment_modes %}
+    <table><tr><th>Mode</th><th>Invoices</th><th>Revenue</th></tr>
+    {% for p in data.payment_modes %}<tr><td>{{ p.payment_mode }}</td><td>{{ p.invoices }}</td><td>₹{{ p.revenue }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">No payments recorded in the last 30 days.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Stock by category</h2>
+    {% if data.categories %}
+    <table><tr><th>Category</th><th>Medicines</th><th>Stock units</th><th>Stock value</th><th></th></tr>
+    {% for c in data.categories %}<tr>
+      <td>{{ c.category }}</td><td>{{ c.medicine_count }}</td><td>{{ c.stock_units }}</td><td>₹{{ c.stock_value }}</td>
+      <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width: {{ c.bar_pct }}%"></div></div></td>
+    </tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">No medicines yet.</p>{% endif %}
+
+    <h2>Expiry risk by value</h2>
+    <table><tr><th>Status</th><th>Batches</th><th>Units</th><th>Value at cost</th><th></th></tr>
+    {% for e in data.expiry_risk %}<tr>
+      <td><span class="badge {{ e.bucket|replace('_', '-') }}">{{ e.label }}</span></td>
+      <td>{{ e.batch_count }}</td><td>{{ e.units }}</td><td>₹{{ e.value }}</td>
+      <td class="bar-cell"><div class="bar-track"><div class="bar-fill {{ e.bucket }}" style="width: {{ e.bar_pct }}%"></div></div></td>
+    </tr>{% endfor %}
+    </table>
+    <p class="muted small">Blocked batches expire within {{ stats.cutoff_days }} days and cannot be sold. See <a href="{{ url_for('views.notifications') }}">notifications</a> for the batch-level warnings.</p>
+
+    <h2>Low stock</h2>
+    {% if data.low_stock %}
+    <table><tr><th>Medicine</th><th>Stock</th><th>Reorder at</th></tr>
+    {% for m in data.low_stock %}<tr><td><a href="{{ url_for('views.medicine_detail', medicine_id=m.id) }}">{{ m.name }}</a></td><td>{{ m.stock }}</td><td>{{ m.reorder_level }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p class="muted">Nothing below reorder level.</p>{% endif %}
+  </section>
+</div>
+
+<h2>Recent sales</h2>
+{% if data.recent_sales %}
+<table><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>Payment</th></tr>
+{% for s in data.recent_sales %}<tr><td><a href="{{ url_for('views.sale_detail', invoice_id=s.id) }}">{{ s.invoice_number }}</a></td><td>{{ s.created_at.strftime('%d %b %Y') }}</td><td>{{ s.customer_name }}</td><td>₹{{ s.grand_total }}</td><td>{{ s.status }}</td><td>{{ s.payment_mode }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No sales yet.</p>{% endif %}
+{% endblock %}
