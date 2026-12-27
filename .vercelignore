@@ -1,0 +1,12 @@
+# Not needed by the Vercel demo function (api/index.py + pharma_nexus/).
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+*.db
+Dockerfile
+docker-compose.yml
+requirements-dev.txt
