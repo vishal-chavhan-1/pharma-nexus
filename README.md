@@ -165,6 +165,22 @@ tests/                     Pytest suite (runs against a test PostgreSQL DB)
 docker-compose.yml         App + PostgreSQL for one-command startup
 ```
 
+## Architecture
+
+Thin HTTP layers (`views.py` for pages, `api.py` for JSON) call one service
+layer (`services.py`) where every pharmacy rule lives — FEFO allocation,
+the expiry safety cutoff, intake rejection, GST/discount maths — so the UI
+and API can never disagree. Data is plain SQL via psycopg (no ORM), batches
+are never merged, and every stock change lands in an append-only movement
+ledger. Full explanation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Limitations
+
+Single-pharmacy scope (no multi-branch transfers), session-cookie auth for
+both UI and API (no token/OAuth access yet), no barcode/printer
+integration, and analytics computed on read — right-sized for one pharmacy,
+not a chain.
+
 ## Running the tests
 
 Tests run against a real, throwaway PostgreSQL database whose name must
