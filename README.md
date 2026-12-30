@@ -1,6 +1,6 @@
 # Pharma Nexus
 
-**Live project:** https://github.com/vishal-chavhan-1/pharma-nexus
+**Live demo:** https://pharma-nexus.vishalchavhan.info · **Repository:** https://github.com/vishal-chavhan-1/pharma-nexus
 
 Pharma Nexus is a pharmacy inventory and sales management system. It tracks
 medicines and their stock batches, receives new stock from suppliers, bills
